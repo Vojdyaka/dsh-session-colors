@@ -1,0 +1,46 @@
+{
+  "name": "dsh-session-colors",
+  "version": "1.1.0",
+  "license": "MIT",
+  "author": "Vojdyaka",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Vojdyaka/dsh-session-colors.git"
+  },
+  "homepage": "https://github.com/Vojdyaka/dsh-session-colors#readme",
+  "bugs": {
+    "url": "https://github.com/Vojdyaka/dsh-session-colors/issues"
+  },
+  "type": "module",
+  "description": "Colored dots for chats in the sidebar, a matching color for the running indicator, color grouping inside each chat list section, 10 preset colors and custom HEX colors.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Chat colors",
+    "description": "Adds a colored dot to selected chats in the sidebar and colors the running indicator of a colored chat in the same color. The chat row \"Color\" menu offers 10 built-in colors, a custom color by HEX code, and \"No color\". Colors are stored in the DSH profile on this computer."
+  }
+}

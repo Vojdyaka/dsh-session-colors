@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <circle cx="10" cy="10" r="3.4" fill="#ef4444"/>
+  <circle cx="18" cy="10" r="3.4" fill="#f97316"/>
+  <circle cx="26" cy="10" r="3.4" fill="#eab308"/>
+  <circle cx="10" cy="18" r="3.4" fill="#1a8a4b"/>
+  <circle cx="18" cy="18" r="3.4" fill="#14b8a6"/>
+  <circle cx="26" cy="18" r="3.4" fill="#0ea5e9"/>
+  <circle cx="10" cy="26" r="3.4" fill="#3b82f6"/>
+  <circle cx="18" cy="26" r="3.4" fill="#8b5cf6"/>
+  <circle cx="26" cy="26" r="3.4" fill="#ec4899"/>
+</svg>
