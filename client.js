@@ -235,9 +235,11 @@ window.__ModuleLoader__.load({
       const rules = [
         '[role="tree"]:has(> span > [data-row-key^="session:"]) { display: flex; flex-direction: column; }',
         '[role="tree"] div[style*="--dsh-workspace-indent"] { display: flex; flex-direction: column; }',
-        '[role="tree"] span:has(> [data-row-key^="session:"]) { order: 4; }',
+        // Colored rows use palette order 1..10 and custom colors 100 + hex
+        // (up to 16777315), so uncolored rows go after all of them.
+        '[role="tree"] span:has(> [data-row-key^="session:"]) { order: 20000000; }',
         '[role="tree"] span:has(> [data-row-key^="session:"]:not(:has(> span:nth-child(3)))) { order: 0; }',
-        '[role="tree"] [data-row-key^="overflow:"] { order: 9999; }',
+        '[role="tree"] [data-row-key^="overflow:"] { order: 999999999; }',
       ]
       for (const [sessionId, color] of Object.entries(map)) {
         const hex = colorHex(color)
