@@ -45,10 +45,6 @@ window.__ModuleLoader__.load({
     const isPreset = (value) => typeof value === 'string' && Object.hasOwn(PRESET_MAP, value)
     const isColor = (value) => isPreset(value) || normalizeHex(value) !== null
     const colorHex = (value) => isPreset(value) ? PRESET_MAP[value].hex : normalizeHex(value)
-    const colorOrder = (value) => isPreset(value)
-      ? PRESET_MAP[value].order
-      : 100 + parseInt(normalizeHex(value).slice(1), 16)
-
     const dictionaries = {
       en: {
         color: 'Color',
@@ -228,26 +224,50 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    // DSH's native `row.pinned` marker lives in the row's resting-details cell.
+    // The CSS-module hash changes between builds, but the local class name
+    // `pinIndicator` and the role="img" stay part of the rendered marker.
+    function isPinnedRow(row) {
+      return Boolean(row.querySelector(':scope > span > [role="img"][class*="pinIndicator"]'))
+    }
+
+    // Color assignments are stored in a plain object. Its insertion order is
+    // the order in which chats were first colored (recoloring keeps the slot).
+    // Use that order for the unpinned colored queue below the pinned block.
+    function getColorRanks(map) {
+      const ranks = new Map()
+      for (const sessionId of Object.keys(map)) {
+        if (isColor(map[sessionId])) ranks.set(sessionId, ranks.size + 1)
+      }
+      return ranks
+    }
+
     function buildStyleText(map) {
       // The sidebar renders session rows inside HoverCard wrapper spans. Making
-      // the list/group containers flex columns lets CSS `order` group colored
-      // chats together without moving React-owned DOM nodes.
+      // the list/group containers flex columns lets CSS `order` move colored
+      // unpinned chats below the pinned block without moving React-owned DOM
+      // nodes. Pinned and blank rows keep the native order (0).
       const rules = [
         '[role="tree"]:has(> span > [data-row-key^="session:"]) { display: flex; flex-direction: column; }',
         '[role="tree"] div[style*="--dsh-workspace-indent"] { display: flex; flex-direction: column; }',
-        // Colored rows use palette order 1..10 and custom colors 100 + hex
-        // (up to 16777315), so uncolored rows go after all of them.
+        // Uncolored unpinned rows go after the colored unpinned queue.
         '[role="tree"] span:has(> [data-row-key^="session:"]) { order: 20000000; }',
+        // A colored chat must never enter or reorder the native pinned block.
+        '[role="tree"] span:has(> [data-row-key^="session:"] [role="img"][class*="pinIndicator"]) { order: 0; }',
         // The blank/new-session row has no trailing status spans and stays on top.
         '[role="tree"] span:has(> [data-row-key^="session:"]):not(:has(> [data-row-key] > span:nth-child(3))) { order: 0; }',
         '[role="tree"] [data-row-key^="overflow:"] { order: 999999999; }',
       ]
+      let rank = 0
       for (const [sessionId, color] of Object.entries(map)) {
         const hex = colorHex(color)
         if (hex === null) continue
+        rank += 1
         const rowKey = JSON.stringify(`session:${sessionId}`)
         rules.push(`[data-row-key=${rowKey}] [data-state="ongoing"] { color: ${hex} !important; }`)
-        rules.push(`[role="tree"] span:has(> [data-row-key=${rowKey}]) { order: ${colorOrder(color)} !important; }`)
+        // Only unpinned rows take the colored-queue order; a pinned row keeps
+        // its native position in the leading block.
+        rules.push(`[role="tree"] span:has(> [data-row-key=${rowKey}]:not(:has([role="img"][class*="pinIndicator"]))) { order: ${rank} !important; }`)
       }
       return rules.join('\n')
     }
@@ -256,25 +276,28 @@ window.__ModuleLoader__.load({
     // The stylesheet alone depends on Chromium re-evaluating :has() after a
     // freshly-created color rule is injected. Setting the order directly on the
     // non-React-owned HoverCard wrapper makes a newly colored unpinned chat
-    // move into the colored block on the same tick, and keeps it there when
+    // move to the colored queue on the same tick, and keeps it there when
     // React adds or rewrites rows.
     const BASE_ORDER = 20000000
     const BLANK_ORDER = 0
+    const PINNED_ORDER = 0
     let orderFrame = null
 
     function syncRowOrder() {
       if (typeof document === 'undefined') return
+      const ranks = getColorRanks(colors)
       const treeRows = document.querySelectorAll('[role="tree"] [data-row-key^="session:"]')
       for (const row of treeRows) {
         const wrapper = row.parentElement
         if (!wrapper || wrapper.tagName !== 'SPAN') continue
         const key = row.getAttribute('data-row-key') || ''
         const sessionId = key.slice('session:'.length)
-        const color = readColor(sessionId)
-        if (color !== null) {
-          wrapper.style.setProperty('order', String(colorOrder(color)), 'important')
+        if (isPinnedRow(row)) {
+          wrapper.style.setProperty('order', String(PINNED_ORDER), 'important')
         } else if (!row.querySelector(':scope > span:nth-child(3)')) {
           wrapper.style.setProperty('order', String(BLANK_ORDER), 'important')
+        } else if (ranks.has(sessionId)) {
+          wrapper.style.setProperty('order', String(ranks.get(sessionId)), 'important')
         } else {
           wrapper.style.setProperty('order', String(BASE_ORDER), 'important')
         }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-colors",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "license": "MIT",
   "author": "Vojdyaka",
   "repository": {
@@ -12,7 +12,7 @@
     "url": "https://github.com/Vojdyaka/dsh-session-colors/issues"
   },
   "type": "module",
-  "description": "Colored dots for chats in the sidebar, a matching color for the running indicator, color grouping inside each chat list section, 10 preset colors and custom HEX colors.",
+  "description": "Colored dots for chats in the sidebar, a matching color for the running indicator, ordered colored chats below the pinned block, 10 preset colors and custom HEX colors.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
