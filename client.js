@@ -238,7 +238,8 @@ window.__ModuleLoader__.load({
         // Colored rows use palette order 1..10 and custom colors 100 + hex
         // (up to 16777315), so uncolored rows go after all of them.
         '[role="tree"] span:has(> [data-row-key^="session:"]) { order: 20000000; }',
-        '[role="tree"] span:has(> [data-row-key^="session:"]:not(:has(> span:nth-child(3)))) { order: 0; }',
+        // The blank/new-session row has no trailing status spans and stays on top.
+        '[role="tree"] span:has(> [data-row-key^="session:"]):not(:has(> [data-row-key] > span:nth-child(3))) { order: 0; }',
         '[role="tree"] [data-row-key^="overflow:"] { order: 999999999; }',
       ]
       for (const [sessionId, color] of Object.entries(map)) {
@@ -249,6 +250,47 @@ window.__ModuleLoader__.load({
         rules.push(`[role="tree"] span:has(> [data-row-key=${rowKey}]) { order: ${colorOrder(color)} !important; }`)
       }
       return rules.join('\n')
+    }
+
+    // ---------- immediate row ordering ----------
+    // The stylesheet alone depends on Chromium re-evaluating :has() after a
+    // freshly-created color rule is injected. Setting the order directly on the
+    // non-React-owned HoverCard wrapper makes a newly colored unpinned chat
+    // move into the colored block on the same tick, and keeps it there when
+    // React adds or rewrites rows.
+    const BASE_ORDER = 20000000
+    const BLANK_ORDER = 0
+    let orderFrame = null
+
+    function syncRowOrder() {
+      if (typeof document === 'undefined') return
+      const treeRows = document.querySelectorAll('[role="tree"] [data-row-key^="session:"]')
+      for (const row of treeRows) {
+        const wrapper = row.parentElement
+        if (!wrapper || wrapper.tagName !== 'SPAN') continue
+        const key = row.getAttribute('data-row-key') || ''
+        const sessionId = key.slice('session:'.length)
+        const color = readColor(sessionId)
+        if (color !== null) {
+          wrapper.style.setProperty('order', String(colorOrder(color)), 'important')
+        } else if (!row.querySelector(':scope > span:nth-child(3)')) {
+          wrapper.style.setProperty('order', String(BLANK_ORDER), 'important')
+        } else {
+          wrapper.style.setProperty('order', String(BASE_ORDER), 'important')
+        }
+      }
+    }
+
+    function scheduleRowOrder() {
+      if (orderFrame !== null) return
+      if (typeof requestAnimationFrame !== 'function') {
+        syncRowOrder()
+        return
+      }
+      orderFrame = requestAnimationFrame(() => {
+        orderFrame = null
+        syncRowOrder()
+      })
     }
 
     // ---------- custom color dialog ----------
@@ -376,11 +418,38 @@ window.__ModuleLoader__.load({
         const style = document.createElement('style')
         style.setAttribute('data-dsh-session-colors', '')
         document.head.appendChild(style)
-        const render = () => { style.textContent = buildStyleText(getColors()) }
+        const render = () => {
+          style.textContent = buildStyleText(getColors())
+          syncRowOrder()
+        }
         render()
         const unsubscribe = subscribe(render)
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            const target = record.target
+            const element = target && target.nodeType === 1 ? target : target && target.parentElement
+            if (element && element.closest && element.closest('[role="tree"]')) {
+              scheduleRowOrder()
+              return
+            }
+            for (const node of record.addedNodes) {
+              if (node && node.nodeType === 1
+                && (node.matches?.('[role="tree"]') || node.querySelector?.('[role="tree"]'))) {
+                scheduleRowOrder()
+                return
+              }
+            }
+          }
+        })
+        observer.observe(document.body, { childList: true, subtree: true })
+        scheduleRowOrder()
         return () => {
           unsubscribe()
+          observer.disconnect()
+          if (orderFrame !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(orderFrame)
+            orderFrame = null
+          }
           style.remove()
         }
       }, 'session-colors: style')
